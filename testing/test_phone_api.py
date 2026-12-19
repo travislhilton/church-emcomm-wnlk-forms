@@ -332,6 +332,23 @@ try:
     ing = sorted(p.name for p in (dropdir / 'Ingested').glob('*.txt')) if (dropdir / 'Ingested').is_dir() else []
     check('Drop Folder: a second report saved under the same file name is filed too; both files kept in Ingested', d1 and d2 and len(ing) == 2 and not (dropdir / fname).exists(), (d1, d2, ing))
 
+    # ── Drop Folder: a report a mesh radio program wrote (first line "[Mesh from=Name]") is marked as come by mesh,
+    #    keeps the sender's name, and is the same report as the same text dropped without that line ──
+    body = ('Church Disaster Report\r\nMesh marker test\r\n'
+            '[Church-DR|stake=Alpha Stake|ward=Mesh Ward|type=Mesh marker test|date=2026-12-19]\r\nCSV,x\r\n')
+    (dropdir / 'Mesh Disaster Report from Ann.txt').write_bytes(('[Mesh from=Ann at the chapel]\r\n' + body).encode('utf-8'))
+    dm = drop_wait('Mesh marker test')
+    mm = [json.loads(x['data_json']) for x in call(PA, 'GET', '/api/messages') if 'Mesh marker test' in x['data_json']]
+    (dropdir / 'same report saved from Winlink.txt').write_bytes(body.encode('utf-8'))
+    for _ in range(20):
+        time.sleep(1)
+        if call(PA, 'GET', '/api/drop/status').get('dup'): break
+    mm2 = [x for x in call(PA, 'GET', '/api/messages') if 'Mesh marker test' in x['data_json']]
+    check('Drop Folder: a report with the first line "[Mesh from=Name]" is filed as come by mesh, from that name, without the line; the same text without it is the same report',
+          dm and len(mm) == 1 and mm[0].get('source') == 'mesh' and mm[0].get('from') == 'Ann at the chapel'
+          and '[Mesh' not in mm[0].get('body', '') and mm[0].get('dr', {}).get('ward') == 'Mesh Ward' and len(mm2) == 1,
+          (dm, [(m.get('source'), m.get('from')) for m in mm], len(mm2)))
+
     # ── Winlink Express's own store (Travis, 2026-10-31: "Winlink not found at default path"): every message of a
     #    callsign, received and sent, is <id>.mime in <install>\<CALLSIGN>\Messages; the watcher reads them in place,
     #    only the chosen callsign, only received, only since the event began; the choice is saved for the next start ──

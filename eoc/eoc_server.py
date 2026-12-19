@@ -2003,8 +2003,9 @@ def _parse_church_tag(body: str):
     return tag_type, fields
 
 
-def _ingest_mime(mime: dict, tag_type: str, tag_fields: dict, filename: str) -> bool:
-    """Insert a parsed Winlink message into the EOC database. Returns True if new."""
+def _ingest_mime(mime: dict, tag_type: str, tag_fields: dict, filename: str, source: str = 'auto') -> bool:
+    """Insert a parsed Winlink message into the EOC database. Returns True if new.
+    source: 'auto' = Winlink; 'mesh' = the same message carried by a mesh radio program (see _MESH_LINE)."""
     msg_id  = mime['msg_id'] or str(uuid.uuid4())
     dup_key = msg_id
     sub_key = tag_type.lower()   # 'dr', 'so', or 'wcl' — matches JS render expectations
@@ -2013,7 +2014,7 @@ def _ingest_mime(mime: dict, tag_type: str, tag_fields: dict, filename: str) -> 
         'type':     sub_key,
         'ts':       int(time.time() * 1000),
         'filename': filename,
-        'source':   'auto',
+        'source':   source,
         'from':     mime['from_'],
         'to':       mime.get('to', ''),
         'subject':  mime['subject'],
@@ -2357,6 +2358,10 @@ def _detect_form_type(filename: str, data: dict):
     return None
 
 
+# The first line a mesh radio program puts on a report it writes into the Drop Folder: "[Mesh]" or "[Mesh from=Name]".
+_MESH_LINE = re.compile(r'\ufeff?\[Mesh(?: from=([^\]\r\n]*))?\]\r?\n')
+
+
 def _ingest_drop_file(path: pathlib.Path) -> tuple:
     """Parse a Worker Form .txt JSON file (or a .json roll-up bundle from another
     EOC, a Winlink .mime, or a Winlink message saved as text) and insert into EOC database.
@@ -2373,13 +2378,19 @@ def _ingest_drop_file(path: pathlib.Path) -> tuple:
     except UnicodeDecodeError:
         raw = b.decode('cp1252', errors='replace')   # Notepad's "ANSI" on Windows
     if not raw.lstrip('\ufeff \r\n\t').startswith('{') and '[Church-' in raw:
-        # a Winlink message saved as text (its body carries the [Church-XX|...] tag): file it as Winlink would
+        # a Winlink message saved as text (its body carries the [Church-XX|...] tag): file it as Winlink would.
+        # A first line "[Mesh from=<name>]" says a mesh radio program carried it: the line is taken off (the report
+        # is the same report however it came, and is counted once) and the message is marked as come by mesh.
+        mesh = _MESH_LINE.match(raw)
+        if mesh:
+            raw = raw[mesh.end():]
         parsed = _parse_church_tag(raw)
         if not parsed:
             raise ValueError('a Church tag that could not be read')
-        mime = {'from_': '', 'to': '', 'subject': '', 'date': '', 'body': raw, 'attachments': [], 'xml': [],
+        mime = {'from_': (mesh.group(1) or '').strip()[:60] if mesh else '', 'to': '', 'subject': '', 'date': '',
+                'body': raw, 'attachments': [], 'xml': [],
                 'msg_id': 'drop-' + hashlib.sha1(raw.encode('utf-8', 'replace')).hexdigest()[:20]}
-        return parsed[0], _ingest_mime(mime, parsed[0], parsed[1], path.name)
+        return parsed[0], _ingest_mime(mime, parsed[0], parsed[1], path.name, source='mesh' if mesh else 'auto')
     return _ingest_text(raw, path.name, source='internet', tag='DROP')
 
 

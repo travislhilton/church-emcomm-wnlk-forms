@@ -1842,7 +1842,7 @@ function missRows(drs) {
   return rows.sort(function(x,y){ return rank[x.answer]-rank[y.answer] || x.unit.localeCompare(y.unit); });
 }
 function hhmm(ts) { var d = new Date(ts); return pad2(d.getHours())+':'+pad2(d.getMinutes()); }
-function missSource(m) { return m.via ? m.via : m.source==='auto' ? 'Winlink' : m.source==='internet' ? 'Drop Folder' : m.source==='upload' ? 'phone / browser' : m.source==='paper' ? 'typed in' : ''; }
+function missSource(m) { return m.via ? m.via : m.source==='auto' ? 'Winlink' : m.source==='mesh' ? 'mesh radio' : m.source==='internet' ? 'Drop Folder' : m.source==='upload' ? 'phone / browser' : m.source==='paper' ? 'typed in' : ''; }
 function missNote(m) { return String(((m.fields||{}).miss_details) || (m.dr||{}).miss_details || '').trim(); }
 function renderMissTable(drs) {
   var el = document.getElementById('ov-miss'); if (!el) return;
@@ -2953,7 +2953,7 @@ function renderMessages() {
     } else {
       label='<span class="chip">?</span>'; stake='?'; date=''; summary=m.type;
     }
-    var via = m.via ? esc(m.via) : (m.source==='auto' ? '<span style="color:var(--muted)">Winlink</span>' : m.source==='internet' ? '<span style="color:var(--muted)">Drop Folder</span>' : m.source==='upload' ? '<span style="color:var(--muted)">Phone / browser</span>' : '<span style="color:var(--muted)">—</span>');
+    var via = m.via ? esc(m.via) : (m.source==='auto' ? '<span style="color:var(--muted)">Winlink</span>' : m.source==='mesh' ? '<span style="color:var(--muted)">Mesh radio</span>' : m.source==='internet' ? '<span style="color:var(--muted)">Drop Folder</span>' : m.source==='upload' ? '<span style="color:var(--muted)">Phone / browser</span>' : '<span style="color:var(--muted)">—</span>');
     return '<tr><td>'+fmtTs(m.ts)+'</td><td>'+label+'</td><td>'+esc(stake)+'</td><td>'+esc(date)+'</td><td style="color:var(--muted)">'+esc(summary)+'</td><td>'+stBadge(m)+'</td><td style="font-size:11px">'+via+'</td><td style="white-space:nowrap">'+openBtn(m)+'<button class="btn-ghost" title="Remove" onclick="removeMsg(\''+jsq(m.id)+'\')">&#10005;</button></td></tr>';
   }).join('');
 }
@@ -3695,6 +3695,7 @@ function wclCrewOf(m) {
 function fvSource(m) {
   if(m.via) return 'Rolled up from '+m.via;
   if(m.source==='auto') return 'Winlink (auto-ingest)';
+  if(m.source==='mesh') return 'Mesh radio'+(m.from?' (from '+m.from+')':'');
   if(m.source==='internet') return 'Internet Drop Folder';
   if(m.source==='upload') return 'Sent from a phone or browser on the EOC Wi-Fi';
   return m.filename ? 'Dropped file' : 'Manual';
