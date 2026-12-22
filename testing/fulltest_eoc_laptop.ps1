@@ -39,6 +39,14 @@ function Copy-Back {   # the uninstall's records copy -> the new install: databa
 
 switch ($Step) {
  'pre' {
+   # nothing starts the servers at login: start them first, or State fails and a later step compares with an old pre file
+   Remove-Item -ErrorAction SilentlyContinue $preFile
+   if (-not ((Listening 8080) -and (Listening 8090))) {
+     "the servers were not running: starting them from the Desktop shortcuts"
+     $null = PS1 'reinstall_eoc.ps1' @('-Phase', 'start')
+     for ($i = 0; $i -lt 60 -and -not ((Listening 8080) -and (Listening 8090)); $i++) { Start-Sleep 2 }
+     Start-Sleep 5
+   }
    $s = State; $s | ConvertTo-Json | Set-Content -Encoding utf8 $preFile
    "before: forms $($s.forms), level $($s.level), Winlink folder set $([bool]$s.wPath) ($($s.wCalls)), Drop Folder set $([bool]$s.dPath), simulator privacy $($s.privacy), scenario $($s.scenario), site $($s.site)"
    PS1 'reinstall_eoc.ps1' @('-Phase', 'backup')
