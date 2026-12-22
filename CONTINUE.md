@@ -9,9 +9,9 @@
 
 ## Next session (state at 2026-12-22)
 
-- **Clean state:** `main` is pushed and the working tree is clean. Nothing is in progress. The last full Mac and W9TLH-7 suite runs passed on 2026-11-24 (Windows install 79/79); the 2026-12-19 mesh change ran `test_phone_api.py` (96/96) only.
+- **Clean state:** `main` is pushed and the working tree is clean. Nothing is in progress. Version 2026-12-22.1 (`f076bea`, installer 2b15a5ee…) passed every suite on the Mac and on W9TLH-7 (install 79/79); `test_multi_operator.py` timed out once in the full Windows run and passed 14/14 run alone twice: if it fails again, look at its 15 s waits.
 - **Live and installed:** release **2026-11-24.2** (tag `v1.0` on `5747f5b`, installer SHA-256 3a25feee…). **Both EOC laptops run it** (reinstalled 2026-11-24, every full-test step passed on each; servers left running, settings and packs as before, the active event empty).
-- **Built, not released: version 2026-12-22.1** (Travis: "Fix everything", 2026-12-22): the 12-19 mesh source (a Drop Folder report whose first line is `[Mesh from=Name]` shows **Mesh radio**, Q34) had gone onto `main` with no version bump; now bumped and rebuilt (installer SHA-256 in the checklist run log). The Message Center's firewall / Public Wi-Fi banner (there since 2026-11-18) now has a browser test (Q35). Releasing it and reinstalling the laptops are Travis's call. Whether the PACE (Primary, Alternate, Contingency, Emergency) plan names the mesh path is also his.
+- **Built, not released: version 2026-12-22.1** (Travis: "Fix everything", 2026-12-22): the 12-19 mesh source (a Drop Folder report whose first line is `[Mesh from=Name]` shows **Mesh radio**, Q34) had gone onto `main` with no version bump; now bumped and rebuilt (installer SHA-256 2b15a5ee…). The Message Center's firewall / Public Wi-Fi banner (there since 2026-11-18) now has a browser test (Q35). Releasing it and reinstalling the laptops are Travis's call. Whether the PACE (Primary, Alternate, Contingency, Emergency) plan names the mesh path is also his.
 - **Every 2026-11-18 audit item is closed** (2026-11-24.1: S12, U22, the installer header; 2026-11-24.2: G15, G17, U14, S14; checklist Q28–Q33).
 - **Open work, in order:**
   1. Travis's calls: release 2026-12-22.1 and reinstall; the PACE plan wording for mesh.
