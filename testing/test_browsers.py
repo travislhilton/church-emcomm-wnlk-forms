@@ -439,6 +439,29 @@ try:
                   'not on this computer' in preview and 'Comms Sheet' in preview and (inc2.get('mapPath') or '') == '' and 'EOC setup loaded from' in json.dumps(call(f'{EOC2}/api/notes')), (preview[:300], inc2.get('mapPath')))
             ctx2.close()
             ctx.close()
+            # A16 on the page: the server reports a firewall block and a Public Wi-Fi; the Message Center says so
+            # (faked /api/status: a real Block rule needs an administrator), and the banner goes once both are fixed
+            fw = {'on': True}
+            def fake_status(route):
+                d = json.loads(route.fetch().text()); d['firewallBlocked'] = d['networkPublic'] = fw['on']
+                route.fulfill(status=200, content_type='application/json', body=json.dumps(d))
+            ctx, pg, errs = open_page(b, 'laptop', 'about:blank')
+            pg.route('**/api/status', fake_status)
+            pg.goto(f'{EOC}/', wait_until='load')
+            try:
+                pg.wait_for_selector('#reach-bar', state='visible', timeout=15000)
+            except Exception:
+                pass
+            bar = pg.evaluate("(function(){var e=document.getElementById('reach-bar');return e?[e.textContent, e.offsetParent!==null]:['',false]})()")
+            fw['on'] = False
+            try:
+                pg.wait_for_selector('#reach-bar', state='hidden', timeout=15000)
+                gone = True
+            except Exception:
+                gone = False
+            check(f'{name}: the Message Center shows when Windows Firewall blocks Python or the Wi-Fi is Public (what to click), and the banner goes when both are fixed',
+                  bar[1] and 'Windows Firewall is blocking Python' in bar[0] and 'Allow an app through Windows Firewall' in bar[0] and 'Private network' in bar[0] and gone and not errs, (bar, gone, errs[:2]))
+            ctx.close()
             ctx, pg, errs = open_page(b, 'tv', f'{EOC}/wall')      # the wall is laid out for a TV
             try:
                 pg.wait_for_function("document.getElementById('nets').textContent.includes('P2P')", timeout=10000)
