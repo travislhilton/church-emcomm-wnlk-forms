@@ -920,7 +920,7 @@ details.fv-raw summary{cursor:pointer;font-size:12px;font-weight:600;color:var(-
           <tbody>
             <tr><td><span class="pace-badge P">P</span> Primary</td><td>Cell service</td><td>Volunteers text or email the form file. You save it to the EOC Drop Folder.</td><td>Cell call or text</td><td>SITREP (situation report) by email to both lines. Forms by Winlink over the internet (Telnet) to the welfare line.</td></tr>
             <tr><td><span class="pace-badge A">A</span> Alternate</td><td>No cell service, but some internet anywhere: home, shelter, business, meetinghouse, Starlink</td><td>The same file, sent over any Wi-Fi with internet. HAMs (amateur radio operators) send by Winlink Telnet.</td><td>Wi-Fi calling, landline</td><td>The same, over any internet you can reach.</td></tr>
-            <tr><td><span class="pace-badge C">C</span> Contingency</td><td>No internet. Radio only.</td><td>HAMs send by Winlink over VARA FM (VHF/UHF, a Winlink radio mode): RMS Gateway, held at the gateway, RMS Post Office, then peer-to-peer; VARA HF only after all of those fail (PACE plan section 5). Arrives by auto-ingest.</td><td>Ward FRS/GMRS (Family Radio Service / General Mobile Radio Service) radios to the Team Leader. Stake VHF/UHF net, repeater then simplex.</td><td>SITREP and forms by Winlink radio to the welfare line. Voice to the Council / Area EOC station if one is open: VHF/UHF first, HF (high frequency) only if that fails, or through the county EOC station.</td></tr>
+            <tr><td><span class="pace-badge C">C</span> Contingency</td><td>No internet. Radio only.</td><td>HAMs send by Winlink over VARA FM (VHF/UHF, a Winlink radio mode): RMS Gateway, held at the gateway, RMS Post Office, then peer-to-peer; VARA HF only after all of those fail (PACE plan section 5). Arrives by auto-ingest. Where the stake has a mesh network, Team Leaders also send reports by mesh radio (filed as <i>Mesh radio</i>).</td><td>Ward FRS/GMRS (Family Radio Service / General Mobile Radio Service) radios to the Team Leader. Stake VHF/UHF net, repeater then simplex.</td><td>SITREP and forms by Winlink radio to the welfare line. Voice to the Council / Area EOC station if one is open: VHF/UHF first, HF (high frequency) only if that fails, or through the county EOC station.</td></tr>
             <tr><td><span class="pace-badge E">E</span> Emergency</td><td>No radio path works</td><td>A runner carries the paper form (printed from a phone, or a blank form filled by hand). You type it in.</td><td>Runner, face to face</td><td>Satellite phone, the stake liaison at the county EOC, or a courier with the printed SITREP and a USB drive.</td></tr>
           </tbody>
         </table></div>
@@ -1549,7 +1549,7 @@ function commsText() {
   out.push(''); out.push('PACE LEVELS');
   out.push('  P Primary     - cell and internet: text or email the form file');
   out.push('  A Alternate   - any surviving internet (Wi-Fi anywhere, Starlink)');
-  out.push('  C Contingency - radio: forms by Winlink VHF/UHF VARA FM, then VARA HF; voice on the nets above');
+  out.push('  C Contingency - radio: forms by Winlink VHF/UHF VARA FM, then VARA HF; reports also by mesh radio where the stake has one; voice on the nets above');
   out.push('  E Emergency   - runner with the paper form');
   out.push('  Rule: step down after two failed attempts in 15 min or when the Stake President decides it; back up only after a test message round-trips.');
   return out.join('\n');
