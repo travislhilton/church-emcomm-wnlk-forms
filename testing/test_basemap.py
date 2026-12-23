@@ -222,6 +222,7 @@ try:
             break
         except Exception:
             time.sleep(0.25)
+    call(PS, 'POST', '/api/settings', {'eocUrl': f'http://127.0.0.1:{PA}'})   # not its default, port 8080 here: that may be a live EOC
     sst = call(PS, 'GET', '/api/basemap/status')[1]
     check('simulator: sees the tiles the EOC server saved on this laptop', (sst.get('layers') or {}).get('topo', {}).get('zooms') == [8, 11], sst)
     code, body, hd = call(PS, 'GET', f'/basemap/{rel[0]}/{rel[1]}/{rel[2]}/{rel[3][:-4]}', raw=True)

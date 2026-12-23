@@ -163,6 +163,9 @@ try:
                 break
             except Exception:
                 time.sleep(0.25)
+    # this suite's own EOC: a simulator's default is port 8080 on this computer, which may be a live EOC
+    urllib.request.urlopen(urllib.request.Request(f'{SIM}/api/settings', data=json.dumps({'eocUrl': f'http://127.0.0.1:{PE}'}).encode(), method='POST',
+                                                  headers={'Content-Type': 'application/json'}), timeout=10).read()
     with sync_playwright() as p:
         engines = {'Chromium': lambda: p.chromium.launch(channel='chrome'), 'Firefox': lambda: p.firefox.launch(), 'WebKit': lambda: p.webkit.launch()}
         for name, launch in engines.items():

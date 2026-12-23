@@ -141,6 +141,13 @@ def main():
                 b = p.chromium.launch(channel='chrome')
             except Exception:
                 b = p.chromium.launch()
+            for _ in range(80):           # this suite's own EOC: a simulator's default is port 8080 here, which may be a live EOC
+                try:
+                    urllib.request.urlopen(urllib.request.Request(S + '/api/settings', data=json.dumps({'eocUrl': E}).encode(), method='POST',
+                                                                  headers={'Content-Type': 'application/json'}), timeout=10).read()
+                    break
+                except OSError:
+                    time.sleep(0.25)
             pg = b.new_page()
             pg.goto(S + '/', wait_until='load')
             pg.wait_for_function("document.getElementById('scen') && document.getElementById('scen').value", timeout=20000)
@@ -148,6 +155,12 @@ def main():
             pg.click('#b-plan')
             pg.wait_for_function("document.getElementById('planinfo').textContent.includes('items for')", timeout=20000)
             b.close()
+            for _ in range(40):
+                if (api('/api/drill') or {}).get('controller', '').endswith(f':{PS}'):
+                    break
+                time.sleep(0.25)
+            else:
+                raise SystemExit("FAIL the simulator's planned run did not reach this suite's own EOC server (did it go to port 8080?)")
             launchers = {'chromium': lambda: p.chromium.launch(channel='chrome'), 'firefox': p.firefox.launch, 'webkit': p.webkit.launch}
             for eng in ENGINES:
                 try:
