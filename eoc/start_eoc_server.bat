@@ -29,7 +29,7 @@ echo.
 echo   1. Run the Python install manager from the EMCOMM USB kit,
 echo      or download it from https://www.python.org/downloads/
 echo      Double-click it and choose Install. No administrator needed.
-echo   2. Open Command Prompt and type: python --version
+echo   2. Open Command Prompt and type: py --version
 echo      The first time, it finishes installing Python. If it asks to
 echo      add Python to your PATH, answer yes. Then it prints a version.
 echo      (The older standalone installer also works: tick

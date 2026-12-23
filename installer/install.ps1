@@ -507,7 +507,7 @@ if ($installEOC) {
         Write-Host "  Install Python 3 now, before the EOC laptop is needed (free, no administrator needed):" -ForegroundColor White
         Write-Info "  1. Download the Python install manager from https://www.python.org/downloads/"
         Write-Info "     Double-click it and choose Install."
-        Write-Info "  2. Open Command Prompt and type: python --version"
+        Write-Info "  2. Open Command Prompt and type: py --version"
         Write-Info "     The first time, it finishes installing Python; if it asks to add Python to"
         Write-Info "     your PATH, answer yes. A version number means it is ready."
         Write-Info "     (The older standalone installer also works: tick 'Add python.exe to PATH'.)"
