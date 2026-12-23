@@ -10,7 +10,7 @@
 ## Next session (state at 2026-12-23)
 
 - **Clean state:** `main` is pushed and the working tree is clean. Nothing is in progress.
-- **Built, not released: 2026-12-23.2**: the Python step is `py --version`, not `python --version`. The real install manager was tried on W9TLH-3 (Q31): there Windows kept `python` on the Microsoft Store placeholder after the manager was installed, so our step failed; `py` works, and so does just starting the EOC Server, which installs Python by itself.
+- **Built, not released: 2026-12-23.2** (installer SHA-256 4190d4df…; every suite passes on the Mac and W9TLH-7): the Python step is `py --version`, not `python --version`. The real install manager was tried on W9TLH-3 (Q31): there Windows kept `python` on the Microsoft Store placeholder after the manager was installed, so our step failed; `py` works, and so does just starting the EOC Server, which installs Python by itself.
 - **Also in 2026-12-23.2:** a refresh already on its way no longer undoes a change to the event or the roster just made on that screen (`_ownWrite` / `_ownStale` in the Message Center; Q37).
 - **Live release: 2026-12-23.1** (Travis: "release and reinstall", 2026-12-23): tag `v1.0` on `5647d50`, installer SHA-256 cc121eab…; every suite passed on the Mac and W9TLH-7. The EOC server reads the Windows Firewall rules every 15 s from the registry (0.05 s; the PowerShell query took 19 to 34 s), so its warning and the Message Center's banner go by themselves after the fix; the banner has its own row under the status line (A16, Q35).
 - **Both EOC laptops run 2026-12-23.1** (reinstalled 2026-12-23, every step passed on both, settings back, servers left running).
