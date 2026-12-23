@@ -65,6 +65,43 @@ def call(url):
         return json.loads(r.read().decode('utf-8'))
 
 
+def own_change_stays(b):
+    """An older reply that arrives after this page's own change once put the old value back. Each reply is held here until the change is made."""
+    ctx, pg, errs = open_page(b, 'laptop', f'{EOC}/')
+    pg.wait_for_function("networkMode && incident && incident.eventId && _incStamp && _rosterStamp !== null", timeout=15000)
+    roster = call(f'{EOC}/api/roster'); was = call(f'{EOC}/api/incident').get('totalsBy') or 'all'; new = 'all' if was == 'latest' else 'latest'
+    out = {}
+    for what, change, now, poll, server in (
+            ('incident', f"setTotalsBy('{new}')", f"totalsBy() === '{new}'", '_pollIdentity()', lambda: call(f'{EOC}/api/incident').get('totalsBy') == new),
+            ('roster', "roster.push({id:'race-1',name:'Race Test Ward'}); save(); render()", "roster.some(function(u){return u.id==='race-1';})", '_pollServer()',
+             lambda: any(u.get('id') == 'race-1' for u in call(f'{EOC}/api/roster')))):
+        held = {}
+        def old_reply(route):
+            if route.request.method != 'GET' or held:
+                return route.continue_()
+            held['reply'] = (route, route.fetch())       # the server's answer from before the change
+        pg.route(f'**/api/{what}', old_reply); pg.evaluate(poll)
+        for _ in range(80):
+            if held:
+                break
+            pg.wait_for_timeout(100)
+        pg.evaluate(change); pg.wait_for_timeout(400)    # the change is made and saved ...
+        if held:
+            held['reply'][0].fulfill(response=held['reply'][1])     # ... and then the older answer arrives
+        seen = []
+        for _ in range(6):
+            pg.wait_for_timeout(100); seen.append(pg.evaluate(now))
+        out[what] = (bool(held), all(seen), server()); pg.unroute(f'**/api/{what}')
+    for path, body in (('incident', {'totalsBy': was}), ('roster', roster)):       # another screen puts both back
+        urllib.request.urlopen(urllib.request.Request(f'{EOC}/api/{path}', method='PUT', data=json.dumps(body).encode(), headers={'Content-Type': 'application/json'}), timeout=15).read()
+    try:
+        pg.wait_for_function(f"totalsBy() === '{was}' && !roster.some(function(u){{return u.id==='race-1';}})", timeout=20000); follows = True
+    except Exception:
+        follows = False
+    ctx.close()
+    return all(all(v) for v in out.values()) and follows and not errs, (out, follows, errs[:2])
+
+
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a):
         pass
@@ -467,6 +504,7 @@ try:
             check(f'{name}: the Message Center shows when Windows Firewall blocks Python or the Wi-Fi is Public (what to click), and the banner goes when both are fixed',
                   bar[1] and 'Windows Firewall is blocking Python' in bar[0] and 'Allow an app through Windows Firewall' in bar[0] and 'Private network' in bar[0] and gone and not errs, (bar, gone, errs[:2]))
             ctx.close()
+            check(f'{name}: a change to the event or the roster made while the page is refreshing stays on the screen (an older reply does not undo it), and another screen\'s change still arrives', *own_change_stays(b))
             ctx, pg, errs = open_page(b, 'tv', f'{EOC}/wall')      # the wall is laid out for a TV
             try:
                 pg.wait_for_function("document.getElementById('nets').textContent.includes('P2P')", timeout=10000)

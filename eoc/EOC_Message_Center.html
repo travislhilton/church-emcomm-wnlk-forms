@@ -1230,6 +1230,11 @@ var _serverMsgIds = {};
 // The roster as last agreed with the server: save() sends the roster only when this screen changed it, and the
 // poll adopts a roster changed elsewhere (another operator, the simulator, a roll-up), so one click never wipes it.
 var _rosterStamp = null;
+// A roster or event fetched while this page's own change to it was on its way can be older than that change: skip it, or
+// the old value comes back on screen (and for the roster, saved whole, the next edit would lose the first)
+var _ownGen = 0, _ownBusy = 0;
+function _ownWrite(url, opts) { _ownGen++; _ownBusy++; function done(r){ _ownBusy--; _ownGen++; return r; } return netWrite(url, opts).then(done, done); }
+function _ownStale(gen) { return gen !== _ownGen || _ownBusy > 0 || _netQueue.length > 0; }
 
 // ── Persistence ───────────────────────────────────────────────────────────────
 function save() {
@@ -1238,14 +1243,14 @@ function save() {
   if (!networkMode) return;
   msgs.forEach(function(m){ _netPostMsg(m); });
   var rs = JSON.stringify(roster);
-  if (_rosterStamp !== null && rs !== _rosterStamp) { _rosterStamp = rs; netWrite('/api/roster',{method:'PUT',headers:{'Content-Type':'application/json'},body:rs}); }
+  if (_rosterStamp !== null && rs !== _rosterStamp) { _rosterStamp = rs; _ownWrite('/api/roster',{method:'PUT',headers:{'Content-Type':'application/json'},body:rs}); }
   var st = _incStamp || {}, body = {}, any = false;
   EVENT_FIELDS.forEach(function(k){ if (!_same(incident[k], st[k])) { body[k] = (k in incident) ? incident[k] : null; any = true; } });
   if (!_incStamp || !_same(identityOf(incident), identityOf(st))) { Object.assign(body, identityOf(incident)); any = true; }
   if (!any) return;
   body.eventId = incident.eventId;
   _incStamp = _incCopy();
-  netWrite('/api/incident', {method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
+  _ownWrite('/api/incident', {method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
 }
 function load() {
   try {
@@ -2100,8 +2105,9 @@ function applyUnitsPick() {
 var _identityPollMs = 0, _identitySavedMs = 0;
 function _pollIdentity() {
   if (!networkMode || !incident) return;
+  var gen = _ownGen;
   fetch('/api/incident').then(function(r){ return r.json(); }).then(function(srv){
-    if (!srv || typeof srv !== 'object') return;
+    if (!srv || typeof srv !== 'object' || _ownStale(gen)) return;
     // Event fields changed on another screen or by the simulator (PACE, SITREP interval, last SITREP, totals...):
     // adopt each one this screen has not changed itself since it last agreed with the server.
     var st = _incStamp || {}, took = [];
@@ -4447,8 +4453,9 @@ function _pollServer() {
       if (fresh.length) { notes = notes.concat(fresh).sort(function(a,b){ return (b.ts||0)-(a.ts||0); }); render(); }
     }).catch(function(){}); }
   // Roster: changed on the server by someone else (another operator, the simulator, a roll-up) -> adopt it.
+  var ownGen=_ownGen;
   fetch('/api/roster').then(function(r){return r.json();}).then(function(list){
-    if(!Array.isArray(list) || _rosterStamp===null) return;
+    if(!Array.isArray(list) || _rosterStamp===null || _ownStale(ownGen)) return;
     var stamp=JSON.stringify(list);
     if(stamp!==_rosterStamp && JSON.stringify(roster)===_rosterStamp){ _rosterStamp=stamp; roster=list; if(!(document.getElementById('modal-bg').classList.contains('open') && editingRosterId)) render(); }
   }).catch(function(){});
