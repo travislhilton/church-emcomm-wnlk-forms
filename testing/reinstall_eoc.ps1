@@ -66,7 +66,9 @@ switch ($Phase) {
      Start-ScheduledTask -TaskName $tn; Start-Sleep 6; Unregister-ScheduledTask -TaskName $tn -Confirm:$false
      "started from the Desktop shortcut: $s"
    }
-   Start-Sleep 6
+   # a first start after an install can take half a minute (W9TLH-8, 2026-12-23: 27 s): wait for both, up to 90 s
+   for ($i = 0; $i -lt 45 -and @(Get-NetTCPConnection -State Listen -LocalPort 8080, 8090 -ErrorAction SilentlyContinue | Select-Object -ExpandProperty LocalPort -Unique).Count -lt 2; $i++) { Start-Sleep 2 }
+   Start-Sleep 2
    foreach ($u in 'http://127.0.0.1:8080/api/status', 'http://127.0.0.1:8090/api/info') { try { $c = (Invoke-WebRequest -UseBasicParsing $u -TimeoutSec 8).Content; "$u -> " + $c.Substring(0, [Math]::Min(110, $c.Length)) } catch { "$u FAIL $($_.Exception.Message)" } }
  }
 }
