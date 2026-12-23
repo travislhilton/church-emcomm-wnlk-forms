@@ -79,6 +79,33 @@ try:
                         cwd=str(SP / 'srvA' / 'eoc'), capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=60)
     check('Windows Firewall check: a Block rule for this Python is recognized (any case, either slash); other rules are not; status carries the answer',
           fw.stdout.split()[-3:] == ['True', 'False', 'False'] and st.get('firewallBlocked') is False, fw.stdout[-200:] + fw.stderr[-200:])
+    # The rules as Windows keeps them in the registry, and the watch: warns once, notices the fix with no restart, survives a failed read
+    code = r"""
+import sys, eoc_server as e
+B = r'v2.10|Action=Block|Active=TRUE|Dir=In|Protocol=6|Profile=Public|App=C:\Py\python.exe|Name=Python|Desc=Action=Allow|'
+rules = [B, B.replace('Block', 'Allow'), B.replace('TRUE', 'FALSE'), B.replace('Dir=In', 'Dir=Out'), 'v2.33|Action=Block|Active=TRUE|Dir=In|Name=any program|', '']
+print('PARSE', e._blocked_programs(rules) == ['C:\\Py\\python.exe'])
+class Done(Exception): pass
+clock = [0.0]; reads = [0]; seen = []
+def read():
+    i = reads[0]; reads[0] += 1
+    if i in (2, 3): raise OSError('busy')
+    return [B] if i < 5 else []
+def sleep(s):
+    clock[0] += s; seen.append(e._FIREWALL['blocked'])
+    if len(seen) == 8: raise Done
+e._read_firewall_rules = read; e._network_is_public = lambda: clock[0] < 40
+e.time = type('T', (), {'monotonic': staticmethod(lambda: clock[0]), 'sleep': staticmethod(sleep)})
+sys.platform = 'win32'; sys.executable = r'c:/py/PYTHON.EXE'
+try: e._firewall_watch()
+except Done: pass
+print('WATCH', seen == [True] * 5 + [False] * 3, e._FIREWALL['public'] is False)
+"""
+    fw = subprocess.run([sys.executable, '-c', code], cwd=str(SP / 'srvA' / 'eoc'), capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=60)
+    o = fw.stdout
+    check('Windows Firewall watch: reads enabled inbound Block rules from the registry text; warns once, keeps its answer when a read fails, and says when the block and the Public Wi-Fi are fixed, with no restart',
+          'PARSE True' in o and 'WATCH True True' in o and o.count('WINDOWS FIREWALL IS BLOCKING PYTHON') == 1 and o.count('no longer blocks Python') == 1
+          and o.count('SET TO "PUBLIC"') == 1 and o.count('no longer set to Public') == 1 and o.count('not checked') == 1, o[-600:] + fw.stderr[-400:])
     for k, marker in (('dr', b'Disaster Report'), ('so', b'Supply Order'), ('wcl', b'Work Crew Log')):
         s, b = call(PA, 'GET', '/forms/' + k, raw=True); check(f'/forms/{k} serves the Worker form with the app module', s == 200 and marker in b and b'EMCOMM-APP:BEGIN' in b and b'EMCOMM.init' in b)
     try: call(PA, 'GET', '/forms/zz', raw=True); check('/forms/zz is 404', False)

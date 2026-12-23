@@ -27,7 +27,7 @@ except ValueError:
 VERSION = '1.0'
 # The Worker forms / Church of Jesus Christ EMCOMM app version this server ships (APP_VERSION in templates/_shared/emcomm-app.js).
 # Phones whose app is older still send fine; the receive page just tells them to update when they have internet.
-FORMS_VERSION = '2026-12-22.1'
+FORMS_VERSION = '2026-12-23.1'
 BASE = pathlib.Path(__file__).resolve().parent   # resolve: before Python 3.9 __file__ is relative when started from this folder
 DB_FILE   = BASE / 'eoc_data.db'
 HTML_FILE = BASE / 'EOC_Message_Center.html'
@@ -3550,8 +3550,50 @@ def _warn_loopback_only():
 # Windows Firewall. The first time Python listens on the network, Windows asks whether to allow it. Close that
 # window, or answer it without administrator rights, and Windows keeps an inbound Block rule for this python.exe:
 # this laptop still opens the Message Center, and no phone or other operator can. Nothing on the screen says why.
-# So the server reads the rules once at start (reading needs no rights) and says so.
+# So the server reads the rules at start and again every FIREWALL_SEC (reading needs no rights), says so, and says when
+# it is fixed. The rules come from the registry, where Windows keeps them: 0.05 s, where Get-NetFirewallRule took 19 to
+# 34 s on the EOC laptops (2026-12-23).
 _FIREWALL = {'blocked': False, 'public': False}
+FIREWALL_SEC = 15           # how often the rules are read
+NETWORK_SEC = 300           # how often Windows is asked whether this Wi-Fi is Public (PowerShell, about 4 s) ...
+NETWORK_PUBLIC_SEC = 30     # ... and while it is, so the warning goes soon after the fix
+_FIREWALL_KEYS = (r'SYSTEM\CurrentControlSet\Services\SharedAccess\Parameters\FirewallPolicy\FirewallRules',
+                  r'SOFTWARE\Policies\Microsoft\WindowsFirewall\FirewallRules')      # this computer's own rules; an organization's
+def _blocked_programs(rules) -> list:
+    """The program of each enabled inbound Block rule, from the registry's text: v2.10|Action=Block|Active=TRUE|Dir=In|App=C:\\...|Name=...|"""
+    out = []
+    for rule in rules:
+        f = {}
+        for part in str(rule).split('|'):
+            k, eq, v = part.partition('=')
+            if eq:
+                f.setdefault(k.strip().lower(), v.strip())
+        if (f.get('action', '').lower(), f.get('active', '').lower(), f.get('dir', '').lower()) == ('block', 'true', 'in') and f.get('app'):
+            out.append(f['app'])
+    return out
+
+
+def _read_firewall_rules() -> list:
+    import winreg
+    rules = []
+    for n, key in enumerate(_FIREWALL_KEYS):
+        try:
+            k = winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, key)
+        except FileNotFoundError:
+            if n == 0:
+                raise
+            continue                # no organization policy on this computer
+        with k:
+            i = 0
+            while True:
+                try:
+                    rules.append(winreg.EnumValue(k, i)[1])
+                except OSError:     # past the last rule
+                    break
+                i += 1
+    return rules
+
+
 def _firewall_blocks(programs, exes) -> bool:
     """True when a blocked program path is one of this Python's own paths (compared as Windows does: any case, either slash)."""
     def norm(p):
@@ -3560,28 +3602,47 @@ def _firewall_blocks(programs, exes) -> bool:
     return any(norm(p) in mine for p in programs)
 
 
-def _check_firewall():
+def _network_is_public() -> bool:
+    # A Wi-Fi Windows calls Public (the default for a new network) keeps phones out even when Python is allowed on
+    # Private networks, and the Allow prompt never says so (audit 2026-11-18)
+    import subprocess
+    r = subprocess.run(['powershell.exe', '-NoProfile', '-NonInteractive', '-Command',
+                        '(Get-NetConnectionProfile -ErrorAction SilentlyContinue | ForEach-Object { $_.NetworkCategory }) -join ","'],
+                       stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, timeout=60, creationflags=0x08000000)   # no console window of its own
+    cats = [c.strip().lower() for c in r.stdout.decode('utf-8', 'replace').split(',') if c.strip()]
+    return bool(cats) and 'public' in cats and not any(c in ('private', 'domainauthenticated') for c in cats)
+
+
+def _firewall_watch():
+    """Keep _FIREWALL current while the server runs; print a warning when a problem appears and a line when it is fixed."""
     if sys.platform != 'win32':
         return
-    try:
-        import subprocess
-        cmd = ('Get-NetFirewallRule -Direction Inbound -Enabled True -Action Block -ErrorAction SilentlyContinue | '
-               'Get-NetFirewallApplicationFilter | ForEach-Object { $_.Program }')
-        r = subprocess.run(['powershell.exe', '-NoProfile', '-NonInteractive', '-Command', cmd], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                           stdin=subprocess.DEVNULL, timeout=90, creationflags=0x08000000)   # no console window of its own
-        programs = r.stdout.decode('utf-8', 'replace').splitlines()
-        _FIREWALL['blocked'] = _firewall_blocks(programs, [sys.executable, getattr(sys, '_base_executable', '')])
-        # A Wi-Fi Windows calls Public (the default for a new network) keeps phones out even when Python is allowed on
-        # Private networks, and the Allow prompt never says so (audit 2026-11-18)
-        r2 = subprocess.run(['powershell.exe', '-NoProfile', '-NonInteractive', '-Command',
-                             '(Get-NetConnectionProfile -ErrorAction SilentlyContinue | ForEach-Object { $_.NetworkCategory }) -join ","'],
-                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, timeout=60, creationflags=0x08000000)
-        cats = [c.strip().lower() for c in r2.stdout.decode('utf-8', 'replace').split(',') if c.strip()]
-        _FIREWALL['public'] = bool(cats) and 'public' in cats and not any(c in ('private', 'domainauthenticated') for c in cats)
-    except Exception as e:      # no PowerShell, or the firewall service is off: nothing to report
-        print(f'  [FIREWALL] not checked: {type(e).__name__}: {e}')
+    told = set()        # each kind of failure is printed once
+    def look(what, read):
+        try:
+            now = read()
+        except Exception as e:      # the rules cannot be read, or no PowerShell: keep the last answer
+            if what not in told:
+                told.add(what)
+                print(f'  [FIREWALL] not checked: {type(e).__name__}: {e}')
+            return
+        if now != _FIREWALL[what]:
+            _FIREWALL[what] = now
+            _say_firewall(what, now)
+    asked = None
+    while True:
+        look('blocked', lambda: _firewall_blocks(_blocked_programs(_read_firewall_rules()), [sys.executable, getattr(sys, '_base_executable', '')]))
+        if asked is None or time.monotonic() - asked >= (NETWORK_PUBLIC_SEC if _FIREWALL['public'] else NETWORK_SEC):
+            look('public', _network_is_public)
+            asked = time.monotonic()
+        time.sleep(FIREWALL_SEC)
+
+
+def _say_firewall(what, on):
+    if not on:
+        print('  [FIREWALL] Fixed: ' + ('Windows Firewall no longer blocks Python.' if what == 'blocked' else 'this Wi-Fi is no longer set to Public.'))
         return
-    if _FIREWALL['blocked']:
+    if what == 'blocked':
         print()
         print('  ' + '!' * 72)
         print('  !!  WINDOWS FIREWALL IS BLOCKING PYTHON. Phones and other operators cannot')
@@ -3590,10 +3651,10 @@ def _check_firewall():
         print('  !!    1. Press Start and type: Allow an app through Windows Firewall')
         print('  !!    2. Press "Change settings".')
         print('  !!    3. Tick every "Python" line, and its "Private" box. Press OK.')
-        print('  !!  The server does not need a restart.')
+        print('  !!  The server does not need a restart: it says here when this is fixed.')
         print('  ' + '!' * 72)
         print()
-    if _FIREWALL['public']:
+    if what == 'public':
         print()
         print('  ' + '!' * 72)
         print('  !!  THIS WI-FI IS SET TO "PUBLIC" IN WINDOWS. Phones and other operators')
@@ -3741,7 +3802,7 @@ if __name__ == '__main__':
     print('  blocking Python: a warning appears below if so, with the steps to fix it.')
     print(f'  {bar}')
     print()
-    threading.Thread(target=_check_firewall, daemon=True).start()   # in the background: PowerShell takes a few seconds to start
+    threading.Thread(target=_firewall_watch, daemon=True).start()
 
     try:
         server.serve_forever()

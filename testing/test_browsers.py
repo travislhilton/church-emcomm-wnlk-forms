@@ -453,6 +453,11 @@ try:
             except Exception:
                 pass
             bar = pg.evaluate("(function(){var e=document.getElementById('reach-bar');return e?[e.textContent, e.offsetParent!==null]:['',false]})()")
+            rows = pg.evaluate("""(function(){
+              var r = document.getElementById('reach-bar').getBoundingClientRect(), s = document.getElementById('status-line').getBoundingClientRect();
+              var tops = [].filter.call(document.querySelectorAll('#status-line .sl-part'), function(e){return e.offsetParent!==null;}).map(function(e){return Math.round(e.getBoundingClientRect().top);});
+              return [r.top >= s.bottom - 1, Math.round(r.width) >= Math.round(s.width) - 1, tops.length, tops.every(function(t){return t===tops[0];})]; })()""") if bar[1] else []
+            check(f'{name}: that banner is a full-width row under the status line, and the status line stays on one row', len(rows) == 4 and rows[0] and rows[1] and rows[2] >= 1 and rows[3], rows)
             fw['on'] = False
             try:
                 pg.wait_for_selector('#reach-bar', state='hidden', timeout=15000)
